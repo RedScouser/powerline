@@ -1,0 +1,60 @@
+name: Powerline
+options:
+  bundleIdPrefix: dev.scouser
+  deploymentTarget: { macOS: "15.0" }
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0.4"
+    CURRENT_PROJECT_VERSION: "5"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    ENABLE_HARDENED_RUNTIME: YES
+    ARCHS: arm64
+targets:
+  Powerline:
+    type: application
+    platform: macOS
+    sources:
+      - path: Powerline
+        excludes: [Resources/Info.plist]
+    info:
+      path: Powerline/Resources/Info.plist
+      properties:
+        LSUIElement: true
+        CFBundleDisplayName: Powerline
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: uk
+        LSApplicationCategoryType: public.app-category.utilities
+        NSSupportsAutomaticTermination: false
+        NSSupportsSuddenTermination: false
+        NSUserNotificationAlertStyle: alert
+        NSHumanReadableCopyright: "Powerline"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.scouser.Powerline
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: dev.scouser.Powerline.debug
+  PowerlineTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: PowerlineTests
+        excludes: [Fixtures]
+      - path: PowerlineTests/Fixtures
+        type: folder
+        buildPhase: resources
+    dependencies: [{ target: Powerline }]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: dev.scouser.PowerlineTests
+schemes:
+  Powerline:
+    build: { targets: { Powerline: all, PowerlineTests: [test] } }
+    test: { targets: [PowerlineTests] }
