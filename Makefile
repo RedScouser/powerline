@@ -29,7 +29,7 @@ test: $(PROJECT)
 # PNG-знімки поповера пишуться прямо в Snapshots/ (файли перезаписуються, нічого не видаляється).
 snapshots: $(PROJECT)
 	@mkdir -p "$(SNAPSHOT_DIR)" $(DERIVED)
-	@TEST_RUNNER_POWERLINE_SNAPSHOT_DIR="$(SNAPSHOT_DIR)" $(XCB) test -only-testing:PowerlineTests/LocalizedTests 2>&1 | tee $(DERIVED)/last-snapshots.log | grep -E "error:|✘|\*\* TEST" || true
+	@TEST_RUNNER_POWERLINE_SNAPSHOT_DIR="$(SNAPSHOT_DIR)" $(XCB) test -only-testing:PowerlineTests/SerialTests 2>&1 | tee $(DERIVED)/last-snapshots.log | grep -E "error:|✘|\*\* TEST" || true
 	@grep -q "\*\* TEST SUCCEEDED \*\*" $(DERIVED)/last-snapshots.log
 	@ls "$(SNAPSHOT_DIR)"
 

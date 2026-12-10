@@ -4,6 +4,7 @@ import SwiftUI
 struct PopoverView: View {
     @Bindable var model: AppModel
     @State private var noticeExpanded = false
+    @Environment(\.openURL) private var openURL
 
     private var calendar: Calendar { .kyiv }
 
@@ -15,6 +16,7 @@ struct PopoverView: View {
             if model.group != nil, model.schedule != nil { timelines }
             warnings
             if let notice = model.schedule?.notice { noticeCard(notice) }
+            if let update = model.updates.pendingUpdate { updateBanner(update.version, update.url) }
             Rectangle().fill(Tokens.Colors.divider).frame(height: 1)
             PopoverFooter(model: model, status: status)
         }
@@ -84,6 +86,50 @@ struct PopoverView: View {
     /// Для давніх даних додаємо дату: «08:12 (вт, 09.12)».
     private func dayPrefix(_ date: Date) -> String {
         TimeText.dayLabel(date, now: model.now).map { " (\($0))" } ?? ""
+    }
+
+    private func updateBanner(_ version: String, _ url: URL) -> some View {
+        HStack(spacing: Tokens.Spacing.xs) {
+            Image(systemName: "arrow.down.circle.fill")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(Tokens.Colors.accent)
+            Text(verbatim: L10n.updateAvailable(version))
+                .font(Tokens.Fonts.small.weight(.medium))
+                .foregroundStyle(Tokens.Colors.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+            Spacer(minLength: 0)
+            Button {
+                openURL(url)
+            } label: {
+                Text(verbatim: L10n.download)
+                    .font(Tokens.Fonts.small.weight(.semibold))
+                    .foregroundStyle(Tokens.Colors.primaryButtonText)
+                    .padding(.horizontal, Tokens.Spacing.s)
+                    .frame(height: 26)
+                    .background(Capsule().fill(Tokens.Colors.primaryButtonFill))
+            }
+            .buttonStyle(.plain)
+            .fixedSize()
+            Button {
+                withAnimation(Tokens.Motion.fade) { model.updates.skip() }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(Tokens.Colors.textTertiary)
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(L10n.skipVersion)
+            .accessibilityLabel(Text(verbatim: L10n.skipVersion))
+        }
+        .padding(.leading, Tokens.Spacing.s)
+        .padding(.trailing, Tokens.Spacing.xs)
+        .padding(.vertical, Tokens.Spacing.xs)
+        .background(GlassSurface())
+        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.card, style: .continuous)
+            .strokeBorder(Tokens.Colors.accent.opacity(0.35), lineWidth: 1))
     }
 
     private func noticeCard(_ text: String) -> some View {

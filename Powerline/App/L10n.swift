@@ -125,6 +125,17 @@ enum L10n {
     static var about: String { t("Про програму", "About") }
     static var version: String { t("Версія", "Version") }
     static var developer: String { t("Розробник", "Developer") }
+    static var updates: String { t("Оновлення", "Updates") }
+    static var autoCheckUpdates: String { t("Перевіряти оновлення автоматично", "Check for updates automatically") }
+    static var checkNow: String { t("Перевірити зараз", "Check now") }
+    static var checking: String { t("Перевіряю…", "Checking…") }
+    static var upToDate: String { t("У вас остання версія", "You're up to date") }
+    static var updateFailed: String { t("Не вдалося перевірити оновлення", "Couldn't check for updates") }
+    static func updateAvailable(_ version: String) -> String {
+        t("Доступна версія \(version)", "Version \(version) is available")
+    }
+    static var download: String { t("Завантажити", "Download") }
+    static var skipVersion: String { t("Не нагадувати про цю версію", "Skip this version") }
     static var developerName: String { t("Дмитро Лівшиць", "Dmytro Livshyts") }
     static var madeInUkraine: String { t("Зроблено в Україні", "Made in Ukraine") }
     static var dataSource: String { t("Дані", "Data") }

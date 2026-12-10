@@ -5,7 +5,12 @@ import Testing
 
 /// Усе, що залежить від глобальної мови `L10n.language`, — в одному послідовному наборі.
 /// PNG пишуться, лише якщо задано POWERLINE_SNAPSHOT_DIR (`make snapshots`).
-@MainActor @Suite(.serialized)
+/// Набори, що змінюють глобальну мову або підміняють мережу, — під одним послідовним батьком,
+/// щоб не заважати один одному при паралельному запуску.
+@Suite(.serialized) enum SerialTests {}
+
+extension SerialTests {
+@MainActor @Suite
 struct LocalizedTests {
     static let outputDir = ProcessInfo.processInfo.environment["POWERLINE_SNAPSHOT_DIR"].map(URL.init(fileURLWithPath:))
 
@@ -98,6 +103,13 @@ struct LocalizedTests {
         try render(PopoverView(model: model), name: "popover-possible")
     }
 
+    @Test func updateBanner() throws {
+        let model = AppModel.preview(schedule: try Fixture.primarySchedule(), group: "3.1", now: kyiv(12),
+                                     availableUpdate: "1.0.5")
+        #expect(model.updates.pendingUpdate?.version == "1.0.5")
+        try render(PopoverView(model: model), name: "popover-update")
+    }
+
     @Test func loadError() throws {
         let model = AppModel.preview(schedule: nil, group: "3.1", now: kyiv(12), error: "Немає з'єднання з інтернетом.")
         try render(PopoverView(model: model), name: "popover-error")
@@ -125,7 +137,7 @@ struct LocalizedTests {
         try render(view, name: "critical-alert", minHeight: 80)
     }
 
-    private func render(_ view: some View, name: String, scheme: ColorScheme? = .dark, minHeight: CGFloat = 200) throws {
+    func render(_ view: some View, name: String, scheme: ColorScheme? = .dark, minHeight: CGFloat = 200) throws {
         let host = NSHostingView(rootView: view.environment(\.colorScheme, scheme ?? .light))
         host.frame.size = host.fittingSize
         host.layoutSubtreeIfNeeded()
@@ -139,4 +151,5 @@ struct LocalizedTests {
         let png = try #require(rep.representation(using: .png, properties: [:]))
         try png.write(to: outputDir.appendingPathComponent("\(name).png"))
     }
+}
 }

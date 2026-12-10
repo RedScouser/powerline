@@ -29,7 +29,8 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
     }
 }
 
-@MainActor @Suite(.serialized)
+extension SerialTests {
+@MainActor @Suite
 struct AppModelTests {
     let cacheDir = FileManager.default.temporaryDirectory.appendingPathComponent("powerline-tests-\(UUID().uuidString)")
 
@@ -101,6 +102,46 @@ struct AppModelTests {
         #expect(model.isRefreshing == false)
     }
 
+    // MARK: Оновлення (тут, бо ділять підміну мережі)
+
+    func makeChecker(_ defaults: UserDefaults) -> UpdateChecker {
+        UpdateChecker(defaults: defaults, session: StubProtocol.session(), currentVersion: "1.0.4")
+    }
+
+    @Test func findsNewRelease() async {
+        StubProtocol.handler = { _ in
+            .init(status: 200, body: Data(#"{"tag_name":"v1.0.5","html_url":"https://github.com/RedScouser/powerline/releases/tag/v1.0.5"}"#.utf8))
+        }
+        let defaults = UserDefaults(suiteName: "powerline.test.\(UUID().uuidString)")!
+        let checker = makeChecker(defaults)
+        await checker.check()
+        #expect(checker.pendingUpdate?.version == "1.0.5")
+        // Після перезапуску без мережі про нову версію все одно відомо.
+        StubProtocol.handler = { _ in .init(status: 500, body: Data()) }
+        let restarted = makeChecker(defaults)
+        #expect(restarted.pendingUpdate?.version == "1.0.5")
+        await restarted.check()
+        #expect(restarted.pendingUpdate?.version == "1.0.5")
+        restarted.skip()
+        #expect(restarted.pendingUpdate == nil)
+        #expect(makeChecker(defaults).pendingUpdate == nil)
+    }
+
+    @Test func upToDateAndThrottled() async {
+        StubProtocol.handler = { _ in .init(status: 200, body: Data(#"{"tag_name":"v1.0.4"}"#.utf8)) }
+        let defaults = UserDefaults(suiteName: "powerline.test.\(UUID().uuidString)")!
+        let checker = makeChecker(defaults)
+        await checker.checkIfDue()
+        #expect(checker.state == .upToDate)
+        // Протягом 12 год повторно не питаємо.
+        StubProtocol.handler = { _ in .init(status: 200, body: Data(#"{"tag_name":"v9.0.0"}"#.utf8)) }
+        await checker.checkIfDue()
+        #expect(checker.state == .upToDate)
+        checker.autoCheck = false
+        await checker.checkIfDue(now: Date() + 86_400)
+        #expect(checker.state == .upToDate)
+    }
+
     @Test func detectsDaysWithoutData() throws {
         let model = AppModel.preview(schedule: try Fixture.primarySchedule(), group: "3.1", now: kyiv(12))
         #expect(model.hasData(on: kyiv(12)))
@@ -112,4 +153,5 @@ struct AppModelTests {
         let model = AppModel.preview(schedule: try Fixture.primarySchedule(), group: "3.1", now: kyiv(12))
         #expect(model.dataWarning == nil)
     }
+}
 }

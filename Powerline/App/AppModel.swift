@@ -37,6 +37,7 @@ final class AppModel {
 
     let prefs: Preferences
     let notifier: Notifier
+    let updates: UpdateChecker
     let loginItem = LoginItemService()
 
     private(set) var regions: [Region]
@@ -55,11 +56,12 @@ final class AppModel {
     @ObservationIgnored private var regionsFetchedAt: Date?
 
     init(client: FeedClient = FeedClient(), defaults: UserDefaults = .standard,
-         prefs: Preferences? = nil, notifier: Notifier? = nil) {
+         prefs: Preferences? = nil, notifier: Notifier? = nil, updates: UpdateChecker? = nil) {
         self.client = client
         self.defaults = defaults
         self.prefs = prefs ?? Preferences(defaults: defaults)
         self.notifier = notifier ?? Notifier(defaults: defaults)
+        self.updates = updates ?? UpdateChecker(defaults: defaults)
         let regionID = defaults.string(forKey: Keys.region) ?? Region.defaultID
         self.regionID = regionID
         group = defaults.string(forKey: Keys.group(regionID))
@@ -102,14 +104,20 @@ final class AppModel {
         return nil
     }
 
-    /// Чи є в графіку хоч якісь дані на цю добу (для будь-якої черги).
-    /// Якщо оператор ще не опублікував день, «усе зелене» вводило б в оману.
+    /// Чи опубліковано графік на цю добу для обраної черги. Якщо ні, «усе зелене» вводило б в оману.
+    ///
+    /// Вважаємо опублікованим, якщо інтервали є в нашій черзі або хоча б у половини всіх черг.
+    /// Друге — бо черга без жодного відключення за день теж буває. А от кілька черг з даними
+    /// не означають, що день готовий для всіх: у Києві на завтра часто є прогноз лише для черг x.2.
     func hasData(on day: Date) -> Bool {
         guard let schedule, schedule.regionID == regionID else { return false }
         let calendar = Calendar.kyiv
         let start = calendar.startOfDay(for: day)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return false }
-        return schedule.outages.values.contains { list in list.contains { $0.end > start && $0.start < end } }
+        func covers(_ list: [Outage]) -> Bool { list.contains { $0.end > start && $0.start < end } }
+        if let group, let own = schedule.outages[group], covers(own) { return true }
+        let withData = schedule.outages.values.filter(covers).count
+        return withData > 0 && withData * 2 >= schedule.outages.count
     }
 
     var siteURL: URL {
@@ -124,6 +132,7 @@ final class AppModel {
         enableLoginItemOnFirstLaunch()
         Task { await refreshLoop() }
         Task { await clockLoop() }
+        Task { await updateLoop() }
         if prefs.notificationsEnabled, prefs.alertStyle == .standard {
             Task { await notifier.requestPermissionIfNeeded() }
         }
@@ -207,6 +216,14 @@ final class AppModel {
         }
     }
 
+    /// Перевірка нових версій: при запуску й далі раз на 12 год (`checkIfDue` сам стежить за інтервалом).
+    private func updateLoop() async {
+        while !Task.isCancelled {
+            await updates.checkIfDue()
+            try? await Task.sleep(for: .seconds(3600))
+        }
+    }
+
     /// Тік на початку кожної хвилини, щоб іконка й нагадування спрацьовували точно в момент зміни.
     private func clockLoop() async {
         while !Task.isCancelled {
@@ -233,11 +250,16 @@ final class AppModel {
     #if DEBUG
     /// Для snapshot-тестів: модель з готовим графіком і фіксованим часом.
     static func preview(schedule: Schedule?, group: String?, now: Date, error: String? = nil,
-                        language: AppLanguage = .uk) -> AppModel {
+                        language: AppLanguage = .uk, availableUpdate: String? = nil) -> AppModel {
         let defaults = UserDefaults(suiteName: "powerline.preview.\(UUID().uuidString)")!
         defaults.set(language.rawValue, forKey: "language")
+        if let availableUpdate {
+            defaults.set(availableUpdate, forKey: "updates.latestVersion")
+            defaults.set(UpdateChecker.releasesPage, forKey: "updates.latestURL")
+        }
         let model = AppModel(client: FeedClient(cache: nil), defaults: defaults,
-                             notifier: Notifier(defaults: defaults, enabled: false))
+                             notifier: Notifier(defaults: defaults, enabled: false),
+                             updates: UpdateChecker(defaults: defaults, currentVersion: "1.0.4"))
         if let schedule { model.regions = Region.known; model.regionID = schedule.regionID }
         model.schedule = schedule
         model.group = group

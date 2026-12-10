@@ -10,6 +10,7 @@ struct TimelineBar: View {
     /// Без даних смуга сіра, а не «зелена», щоб не обіцяти світло, якого графік не гарантує.
     var hasData = true
 
+    @Environment(\.timelineHoverPreview) private var hoverPreview
     @State private var hovered: DayPiece?
     @State private var width: CGFloat = 0
     @State private var labelWidth: CGFloat = 0
@@ -41,6 +42,15 @@ struct TimelineBar: View {
             }
         }
         .animation(Tokens.Motion.quick, value: hovered)
+        .onAppear {
+            // Для скріншотів: показати підказку для відрізка, що містить заданий час (лише на «сьогодні»).
+            guard let hoverPreview, progress != nil, hovered == nil else { return }
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                hovered = pieces.first { $0.start <= hoverPreview && hoverPreview < $0.end }
+            }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: accessibilityText))
     }
@@ -207,4 +217,9 @@ struct TimelineLegend: View {
                 .foregroundStyle(Tokens.Colors.textSecondary)
         }
     }
+}
+
+extension EnvironmentValues {
+    /// Час, відрізок якого таймлайн «сьогодні» одразу показує наведеним (для скріншотів у README).
+    @Entry var timelineHoverPreview: Date?
 }

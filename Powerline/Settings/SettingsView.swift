@@ -10,6 +10,7 @@ struct SettingsView: View {
 
     var body: some View {
         @Bindable var prefs = model.prefs
+        @Bindable var updates = model.updates
         Form {
             Section(L10n.general) {
                 Picker(L10n.languageLabel, selection: $prefs.language) {
@@ -79,6 +80,8 @@ struct SettingsView: View {
 
             Section {
                 LabeledContent(L10n.version, value: Self.version)
+                Toggle(L10n.autoCheckUpdates, isOn: $updates.autoCheck)
+                updateRow
                 LabeledContent(L10n.developer) {
                     HStack(spacing: 8) {
                         Text(verbatim: L10n.developerName)
@@ -130,6 +133,33 @@ struct SettingsView: View {
                 .fixedSize(horizontal: false, vertical: true)
             Button(L10n.openSystemSettings, action: action)
                 .controlSize(.small)
+        }
+    }
+
+    @ViewBuilder
+    private var updateRow: some View {
+        let updates = model.updates
+        HStack {
+            switch updates.state {
+            case .available(let version, let url):
+                Text(verbatim: L10n.updateAvailable(version)).foregroundStyle(Tokens.Colors.accent)
+                Spacer()
+                Button(L10n.download) { openURL(url) }.buttonStyle(.borderedProminent)
+            default:
+                Text(verbatim: statusText(updates.state)).foregroundStyle(.secondary)
+                Spacer()
+                Button(L10n.checkNow) { Task { await updates.check() } }
+                    .disabled(updates.state == .checking)
+            }
+        }
+    }
+
+    private func statusText(_ state: UpdateChecker.State) -> String {
+        switch state {
+        case .checking: L10n.checking
+        case .upToDate: L10n.upToDate
+        case .failed: L10n.updateFailed
+        case .idle, .available: ""
         }
     }
 
